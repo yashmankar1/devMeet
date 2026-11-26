@@ -26,7 +26,7 @@ paymentRouter.post("/payment/create", userAuth, async (req, res) => {
         membershipType: membershipType,
       },
     });
-    console.log(order);
+  
 
     const payment = new Payment({
       userId: req.user._id,
