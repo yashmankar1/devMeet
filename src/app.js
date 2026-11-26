@@ -15,28 +15,11 @@ const cors = require("cors");
 const paymentRouter = require("./routers/payment");
 const initializeSocket = require("./utils/socket");
 const chatRouter = require("./routers/chat");
-
-const allowedOrigins = [
-  "http://localhost:5173",
-  "https://devmeet-ten.vercel.app",
-  "https://devmeet-882mubyz8-yash-mankar.vercel.app",
-  "https://devmeet-yash-mankar.vercel.app",
-];
+const corsOrigin = require("./utils/corsOrigin");
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      const isAllowed =
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        /^https:\/\/devmeet-[a-z0-9]+-yash-mankar\.vercel\.app$/.test(origin);
-
-      if (isAllowed) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
+    origin: corsOrigin,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
