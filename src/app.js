@@ -19,8 +19,6 @@ const chatRouter = require("./routers/chat");
 const allowedOrigins = [
   "http://localhost:5173",
   "https://devmeet-ten.vercel.app",
-  "https://devmeetup.me",
-  "https://www.devmeetup.me",
 ];
 
 app.use(
@@ -34,11 +32,12 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  })
+  }),
 );
 
 app.use(express.json());
 app.use(cookieParser());
+
 app.use("/", authRouter);
 app.use("/", profileRouter);
 app.use("/", requestRouter);
@@ -46,10 +45,11 @@ app.use("/", userRouter);
 app.use("/", paymentRouter);
 app.use("/", chatRouter);
 
-// Global error handler
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(err.status || 500).json({ message: err.message || "Internal server error" });
+  res.status(err.status || 500).json({
+    message: err.message || "Internal server error",
+  });
 });
 
 const server = http.createServer(app);
@@ -58,10 +58,10 @@ initializeSocket(server);
 connectDB()
   .then(() => {
     console.log("Database connection established...");
-    server.listen(process.env.PORT, () => {
-      console.log("Server is successfully listening on port 7777...");
+    server.listen(process.env.PORT || 7777, () => {
+      console.log(`Server is listening on port ${process.env.PORT || 7777}`);
     });
   })
   .catch((err) => {
-    console.error("Database cannot be connected!!");
+    console.error("Database cannot be connected!!", err);
   });
