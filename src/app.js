@@ -19,6 +19,7 @@ const chatRouter = require("./routers/chat");
 const allowedOrigins = [
   "http://localhost:5173",
   "https://devmeet-ten.vercel.app",
+  "https://devmeet-882mubyz8-yash-mankar.vercel.app",
 ];
 
 app.use(

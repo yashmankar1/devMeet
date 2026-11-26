@@ -5,6 +5,7 @@ const { Chat } = require("../models/chat");
 const allowedOrigins = [
   "http://localhost:5173",
   "https://devmeet-ten.vercel.app",
+  "https://devmeet-882mubyz8-yash-mankar.vercel.app",
   "https://devmeetup.me",
   "https://www.devmeetup.me",
 ];
@@ -31,27 +32,37 @@ const initializeSocket = (server) => {
       socket.join(roomId);
     });
 
-    socket.on("sendMessage", async ({ firstName, lastName, userId, targetUserId, text }) => {
-      try {
-        const roomId = getSecretRoomId(userId, targetUserId);
-        let chat = await Chat.findOne({
-          participants: { $all: [userId, targetUserId] },
-        });
-        if (!chat) {
-          chat = new Chat({ participants: [userId, targetUserId], messages: [] });
+    socket.on(
+      "sendMessage",
+      async ({ firstName, lastName, userId, targetUserId, text }) => {
+        try {
+          const roomId = getSecretRoomId(userId, targetUserId);
+
+          let chat = await Chat.findOne({
+            participants: { $all: [userId, targetUserId] },
+          });
+
+          if (!chat) {
+            chat = new Chat({
+              participants: [userId, targetUserId],
+              messages: [],
+            });
+          }
+
+          chat.messages.push({ senderId: userId, text });
+          await chat.save();
+
+          io.to(roomId).emit("messageReceived", {
+            senderId: String(userId),
+            firstName,
+            lastName,
+            text,
+          });
+        } catch (error) {
+          console.error("Socket sendMessage error:", error);
         }
-        chat.messages.push({ senderId: userId, text });
-        await chat.save();
-        io.to(roomId).emit("messageReceived", {
-          senderId: String(userId),
-          firstName,
-          lastName,
-          text,
-        });
-      } catch (error) {
-        console.error("Socket sendMessage error:", error);
-      }
-    });
+      },
+    );
 
     socket.on("disconnect", () => {});
   });
