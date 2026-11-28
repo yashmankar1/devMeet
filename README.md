@@ -4,7 +4,7 @@ The backend API for **devMeet**, a Tinder-style social networking platform for d
 
 It provides authentication, developer profiles, connection requests, real-time chat, premium membership, and REST APIs used by the devMeet frontend.
 
-🔗 **Live Demo:** [devmeetup.me](https://devmeetup.me/)
+🔗 **Live Demo:** [devmeetup.me](https://devmeetup.me/) or (https://devmeet-yash-mankar.vercel.app/login)
 💻 **Frontend Repo:** [yashmankar1/devMeet-web](https://github.com/yashmankar1/devMeet-web)
 
 ---
