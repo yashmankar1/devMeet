@@ -5,10 +5,10 @@ const validateSignUp = (req) => {
 
   if (!firstName || !lastName) {
     throw new Error("Name is not valid!");
-  } else if (!validator.isEmail(emailId)) {
+  } else if (typeof emailId !== "string" || !validator.isEmail(emailId)) {
     throw new Error("Email is not valid");
-  } else if (!validator.isStrongPassword(password)) {
-    throw new Error("Plese enter a strong password!");
+  } else if (typeof password !== "string" || !validator.isStrongPassword(password)) {
+    throw new Error("Please enter a strong password!");
   }
 };
 
@@ -16,7 +16,6 @@ const validateProfileEditData = (req) => {
   const allowedEditFields = [
     "firstName",
     "lastName",
-    "emailId",
     "photoUrl",
     "age",
     "gender",

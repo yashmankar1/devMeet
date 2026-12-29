@@ -1,4 +1,3 @@
-const { Connection } = require("mongoose");
 const cron = require("node-cron");
 const { subDays, startOfDay, endOfDay } = require("date-fns");
 const connectionRequestModel = require("../models/connectionRequest");
@@ -16,22 +15,22 @@ cron.schedule("0 8 * * *", async () => {
         status: "interested",
         createdAt: {
           $gte: yesterdayStart,
-          $lt: yesterDayEnd,
+          $lte: yesterDayEnd,
         },
       })
-      .populate("fromUserId toUserId");
+      .populate("toUserId", "emailId");
 
     const listOfEmails = [
-      ...new Set(pendingRequests.map((req) => req.toUserId.emailId)),
+      ...new Set(pendingRequests.map((req) => req.toUserId?.emailId).filter(Boolean)),
     ];
 
     for (const email of listOfEmails) {
       try {
-        const res = await sendEmail.run(
-          "New Friend Request pending for " + email
+        await sendEmail.run(
+          "Pending connection requests",
+          "You have pending connection requests on DevMeet.",
+          email
         );
-
-        console.log(res);
       } catch (error) {
         console.log(error);
       }

@@ -2,8 +2,9 @@
   "name": "devmeet",
   "version": "1.0.0",
   "description": "For Developers to meet each other",
-  "main": "index.js",
+  "main": "src/app.js",
   "scripts": {
+    "test": "node --test",
     "start": "node src/app.js",
     "dev": "nodemon src/app.js"
   },

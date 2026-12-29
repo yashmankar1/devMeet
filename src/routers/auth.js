@@ -6,7 +6,7 @@ const User = require("../models/user");
 const authRouter = express.Router();
 
 const cookieOptions = {
-  expires: new Date(Date.now() + 8 * 3600000),
+  maxAge: 8 * 3600000,
   httpOnly: true,
   sameSite: "none",
   secure: true,
@@ -38,7 +38,7 @@ authRouter.post("/login", async (req, res) => {
   try {
     const { emailId, password } = req.body;
 
-    if (!emailId || !password) {
+    if (typeof emailId !== "string" || typeof password !== "string" || !emailId || !password) {
       return res.status(400).json({ message: "Email and password are required" });
     }
 

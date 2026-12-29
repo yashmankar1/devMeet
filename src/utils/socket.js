@@ -1,6 +1,8 @@
 const socket = require("socket.io");
+const cookieParser = require("cookie-parser");
+const { getTokenUser } = require("../middlewares/auth");
 const crypto = require("crypto");
-const { Chat } = require("../models/chat");
+const { Chat, validTarget } = require("../models/chat");
 const corsOrigin = require("./corsOrigin");
 
 const getSecretRoomId = (userId, targetUserId) => {
@@ -19,43 +21,54 @@ const initializeSocket = (server) => {
     },
   });
 
+  io.engine.use(cookieParser());
+  io.use(async (socket, next) => {
+    try {
+      const user = await getTokenUser(socket.request.cookies.token);
+      if (!user) return next(new Error("Unauthorized"));
+      socket.data.user = user;
+      next();
+    } catch {
+      next(new Error("Unauthorized"));
+    }
+  });
+
   io.on("connection", (socket) => {
-    socket.on("joinChat", ({ userId, targetUserId }) => {
-      const roomId = getSecretRoomId(userId, targetUserId);
-      socket.join(roomId);
+    const { _id: userId, firstName, lastName } = socket.data.user;
+
+    socket.on("joinChat", (payload) => {
+      const target = payload?.targetUserId;
+      if (validTarget(userId, target)) {
+        socket.join(getSecretRoomId(userId, target.toLowerCase()));
+      }
     });
 
-    socket.on(
-      "sendMessage",
-      async ({ firstName, lastName, userId, targetUserId, text }) => {
-        try {
-          const roomId = getSecretRoomId(userId, targetUserId);
-
-          let chat = await Chat.findOne({
-            participants: { $all: [userId, targetUserId] },
-          });
-
-          if (!chat) {
-            chat = new Chat({
-              participants: [userId, targetUserId],
-              messages: [],
-            });
-          }
-
-          chat.messages.push({ senderId: userId, text });
-          await chat.save();
-
-          io.to(roomId).emit("messageReceived", {
-            senderId: String(userId),
-            firstName,
-            lastName,
-            text,
-          });
-        } catch (error) {
-          console.error("Socket sendMessage error:", error);
-        }
-      },
-    );
+    socket.on("sendMessage", async (payload) => {
+      const { targetUserId, text } = payload ?? {};
+      if (!validTarget(userId, targetUserId) || typeof text !== "string" || !text.trim()) {
+        return;
+      }
+      try {
+        const roomId = getSecretRoomId(userId, targetUserId.toLowerCase());
+        const participants = [userId, targetUserId];
+        await Chat.updateOne(
+          { participants: { $all: participants } },
+          {
+            $setOnInsert: { participants },
+            $push: { messages: { senderId: userId, text } },
+          },
+          { upsert: true, runValidators: true },
+        );
+        io.to(roomId).emit("messageReceived", {
+          senderId: String(userId),
+          firstName,
+          lastName,
+          text,
+        });
+      } catch (error) {
+        console.error("Socket sendMessage error:", error);
+      }
+    });
   });
 };
 

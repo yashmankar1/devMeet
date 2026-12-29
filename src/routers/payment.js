@@ -1,3 +1,4 @@
+const { randomUUID } = require("node:crypto");
 const express = require("express");
 const { userAuth } = require("../middlewares/auth");
 const paymentRouter = express.Router();
@@ -15,18 +16,22 @@ paymentRouter.post("/payment/create", userAuth, async (req, res) => {
     const { membershipType } = req.body;
     const { firstName, lastName, emailId } = req.user;
 
+    if (typeof membershipType !== "string" || !Object.hasOwn(membershipAmount, membershipType)) {
+      return res.status(400).json({ msg: "Invalid membership type" });
+    }
+
     const order = await razorpayInstance.orders.create({
       amount: membershipAmount[membershipType] * 100,
       currency: "INR",
-      receipt: "receipt#1",
+      receipt: randomUUID(),
       notes: {
         firstName,
         lastName,
         emailId,
-        membershipType: membershipType,
+        membershipType,
       },
     });
-  
+
 
     const payment = new Payment({
       userId: req.user._id,
@@ -50,8 +55,12 @@ paymentRouter.post("/payment/webhook", async (req, res) => {
   try {
     const webhookSignature = req.get("X-Razorpay-Signature");
 
+    if (!webhookSignature || !req.rawBody) {
+      return res.status(400).json({ msg: "Missing signature or payload" });
+    }
+
     const isWebhookValid = validateWebhookSignature(
-      JSON.stringify(req.body),
+      req.rawBody.toString("utf8"),
       webhookSignature,
       process.env.RAZORPAY_WEBHOOK_SECRET
     );
@@ -60,31 +69,35 @@ paymentRouter.post("/payment/webhook", async (req, res) => {
       return res.status(400).json({ msg: "Webhook Signature is invalid" });
     }
 
-    const paymentDetails = req.body.payload.payment.entity;
+    const details = req.body.payload?.payment?.entity;
+    if (details?.status !== "captured" || !details.order_id) {
+      return res.sendStatus(200);
+    }
 
-    const payment = await Payment.findOne({ orderId: paymentDetails.order_id });
-    payment.status = paymentDetails.status;
+    const payment = await Payment.findOne({ orderId: details.order_id });
+    if (!payment) return res.sendStatus(404);
+    if (payment.amount !== details.amount || payment.currency !== details.currency) {
+      return res.status(400).json({ msg: "Payment amount or currency mismatch" });
+    }
+    if (payment.status === "captured") return res.sendStatus(200);
+
+    const result = await User.updateOne(
+      { _id: payment.userId },
+      { $set: { isPremium: true, membershipType: payment.notes.membershipType } },
+    );
+    if (!result.matchedCount) return res.sendStatus(404);
+
+    payment.status = details.status;
+    payment.paymentId = details.id;
     await payment.save();
-
-    const user = await User.findOne({ _id: payment.userId });
-    user.isPremium = true;
-    user.membershipType = payment.notes.membershipType;
-
-    await user.save();
-
-
-    return res.status(200).json({ msg: "Webhook recived successfully" });
+    return res.sendStatus(200);
   } catch (error) {
     return res.status(500).json({ msg: error.message });
   }
 });
 
-paymentRouter.get("/premium/verify", userAuth, async (req, res) => {
-  const user = req.user;
-  if (user.isPremium) {
-    return res.json({ isPremium: true });
-  }
-  return res.json({ isPremium: false });
+paymentRouter.get("/premium/verify", userAuth, (req, res) => {
+  res.json({ isPremium: Boolean(req.user.isPremium) });
 });
 
 module.exports = paymentRouter;

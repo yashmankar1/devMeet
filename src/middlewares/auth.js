@@ -1,6 +1,11 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/user");
 
+async function getTokenUser(token) {
+  const { _id } = jwt.verify(token, process.env.JWT_SECRET);
+  return User.findById(_id);
+}
+
 const userAuth = async (req, res, next) => {
   try {
     const { token } = req.cookies;
@@ -9,10 +14,7 @@ const userAuth = async (req, res, next) => {
       return res.status(401).json({ message: "Please login to continue" });
     }
 
-    const decodedObj = await jwt.verify(token, process.env.JWT_SECRET);
-    const { _id } = decodedObj;
-
-    const user = await User.findById(_id);
+    const user = await getTokenUser(token);
 
     if (!user) {
       return res.status(401).json({ message: "User not found, please login again" });
@@ -21,7 +23,7 @@ const userAuth = async (req, res, next) => {
     req.user = user;
     next();
   } catch (err) {
-    
+
     if (err.name === "TokenExpiredError") {
       return res.status(401).json({ message: "Session expired, please login again" });
     }
@@ -32,4 +34,4 @@ const userAuth = async (req, res, next) => {
   }
 };
 
-module.exports = { userAuth };
+module.exports = { userAuth, getTokenUser };

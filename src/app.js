@@ -25,6 +25,11 @@ app.use(
   }),
 );
 
+app.use("/payment/webhook", express.json({
+  verify(req, res, buffer) {
+    req.rawBody = buffer;
+  },
+}));
 app.use(express.json());
 app.use(cookieParser());
 

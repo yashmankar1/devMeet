@@ -22,6 +22,11 @@ const chatSchema = new mongoose.Schema({
   messages: [messageSchema],
 });
 
+function validTarget(userId, target) {
+  return typeof target === "string" && mongoose.isObjectIdOrHexString(target)
+    && !userId.equals(target);
+}
+
 const Chat = mongoose.model("Chat", chatSchema);
 
-module.exports = { Chat };
+module.exports = { Chat, validTarget };

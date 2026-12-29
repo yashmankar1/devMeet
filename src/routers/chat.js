@@ -1,5 +1,5 @@
 const express = require("express");
-const { Chat } = require("../models/chat");
+const { Chat, validTarget } = require("../models/chat");
 const { userAuth } = require("../middlewares/auth");
 
 const chatRouter = express.Router();
@@ -8,6 +8,10 @@ chatRouter.get("/chat/:targetUserId", userAuth, async (req, res) => {
   try {
     const { targetUserId } = req.params;
     const userId = req.user._id;
+
+    if (!validTarget(userId, targetUserId)) {
+      return res.status(400).json({ message: "Invalid chat target" });
+    }
 
     let chat = await Chat.findOne({
       participants: { $all: [userId, targetUserId] },
@@ -27,9 +31,7 @@ chatRouter.get("/chat/:targetUserId", userAuth, async (req, res) => {
         messages: [],
       });
 
-      await chat.save();
-
-      chat = await Chat.findById(chat._id).populate({
+      await chat.populate({
         path: "participants",
         select: "firstName lastName photoUrl",
       });

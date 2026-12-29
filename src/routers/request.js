@@ -17,6 +17,10 @@ requestRouter.post("/request/send/:status/:toUserId", userAuth, async (req, res)
       return res.status(400).json({ message: "Invalid status. Allowed: ignored, interested" });
     }
 
+    if (fromUserId.equals(toUserId)) {
+      return res.status(400).json({ message: "Cannot send a request to yourself" });
+    }
+
     const toUser = await User.findById(toUserId);
     if (!toUser) {
       return res.status(404).json({ message: "User not found" });
@@ -35,11 +39,16 @@ requestRouter.post("/request/send/:status/:toUserId", userAuth, async (req, res)
     const connectionRequest = new ConnectionRequest({ fromUserId, toUserId, status });
     const data = await connectionRequest.save();
 
-    try {
-      const emailRes = await sendEmail.run();
-      console.log(emailRes);
-    } catch (emailErr) {
-      console.error("Email notification failed:", emailErr.message);
+    if (status === "interested") {
+      try {
+        await sendEmail.run(
+          "New connection request",
+          "You have a new connection request on DevMeet.",
+          toUser.emailId
+        );
+      } catch (emailErr) {
+        console.error("Email notification failed:", emailErr.message);
+      }
     }
 
     res.json({

@@ -1,5 +1,5 @@
 const express = require("express");
-const User = require("../models/user");
+const validator = require("validator");
 const bcrypt = require("bcrypt");
 const { userAuth } = require("../middlewares/auth");
 const { validateProfileEditData } = require("../utils/validations");
@@ -37,8 +37,8 @@ profileRouter.patch("/profile/password", userAuth, async (req, res) => {
   try {
     const { password } = req.body;
 
-    if (!password) {
-      return res.status(400).json({ message: "Password is required" });
+    if (typeof password !== "string" || !validator.isStrongPassword(password)) {
+      return res.status(400).json({ message: "Please enter a strong password" });
     }
 
     const updatedPassword = await bcrypt.hash(password, 12);
