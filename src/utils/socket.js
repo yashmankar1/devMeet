@@ -51,14 +51,18 @@ const initializeSocket = (server) => {
       try {
         const roomId = getSecretRoomId(userId, targetUserId.toLowerCase());
         const participants = [userId, targetUserId];
-        await Chat.updateOne(
-          { participants: { $all: participants } },
-          {
-            $setOnInsert: { participants },
-            $push: { messages: { senderId: userId, text } },
-          },
-          { upsert: true, runValidators: true },
-        );
+        const push = { $push: { messages: { senderId: userId, text } } };
+        try {
+          await Chat.updateOne(
+            { $or: [{ participants }, { participants: [...participants].reverse() }] },
+            { $setOnInsert: { roomId, participants }, ...push },
+            { upsert: true, runValidators: true },
+          );
+        } catch (error) {
+          if (error.code !== 11000 || error.keyValue?.roomId !== roomId) throw error;
+          const result = await Chat.updateOne({ roomId }, push, { runValidators: true });
+          if (!result.matchedCount) throw error;
+        }
         io.to(roomId).emit("messageReceived", {
           senderId: String(userId),
           firstName,

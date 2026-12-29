@@ -22,8 +22,9 @@ async function listen(t, server) {
 test("chat requires a session and uses the authenticated sender", async t => {
   const user = new User({ firstName: "Sam", password: "hash" });
   assert.equal(user.toJSON().password, undefined);
-  t.mock.method(User, "findById", async id => user._id.equals(id) ? user : null);
-  const update = t.mock.method(Chat, "updateOne", async () => ({}));
+  const recipient = new User({ firstName: "Pat" });
+  t.mock.method(User, "findById", async id => [user, recipient].find(u => u._id.equals(id)));
+  const update = t.mock.method(Chat.collection, "updateOne", async () => ({ acknowledged: true }));
   const server = http.createServer();
   initializeSocket(server);
   const url = await listen(t, server) + "/socket.io/?EIO=4&transport=polling";
@@ -41,7 +42,10 @@ test("chat requires a session and uses the authenticated sender", async t => {
   assert.match(await guest.read(), /^44/);
   const client = await connect("token=" + user.getJWT());
   assert.match(await client.read(), /^40/);
-  const targetUserId = String(new User()._id);
+  const peer = await connect("token=" + recipient.getJWT());
+  assert.match(await peer.read(), /^40/);
+  const targetUserId = recipient.id;
+  await peer.send("42" + JSON.stringify(["joinChat", { targetUserId: user.id }]));
   const payload = { targetUserId, userId: targetUserId, firstName: "Other", text: "Hi" };
   for (const event of [["joinChat", null], ["joinChat", payload],
     ["sendMessage", { ...payload, text: " " }], ["sendMessage", payload]]) {
@@ -52,6 +56,20 @@ test("chat requires a session and uses the authenticated sender", async t => {
   assert.equal(message.senderId, user.id);
   assert.equal(message.firstName, "Sam");
   assert.equal(update.mock.callCount(), 1);
+  const [filter, write, options] = update.mock.calls[0].arguments;
+  assert.equal(options.upsert, true);
+  assert.deepEqual(write.$setOnInsert.participants.map(String), [user.id, recipient.id]);
+  assert.equal(write.$push.messages.text, "Hi");
+  assert.deepEqual(JSON.parse((await peer.read()).slice(2))[1], message);
+
+  await peer.send("42" + JSON.stringify(["sendMessage", { targetUserId: user.id, text: "Hello" }]));
+  const reply = JSON.parse((await client.read()).slice(2))[1];
+  assert.equal(reply.senderId, recipient.id);
+  assert.equal(reply.text, "Hello");
+  const [reverseFilter, reverseWrite] = update.mock.calls[1].arguments;
+  assert.deepEqual(reverseFilter.$or, [...filter.$or].reverse());
+  assert.equal(reverseWrite.$setOnInsert.roomId, write.$setOnInsert.roomId);
+  await peer.send("1");
   await client.send("1");
 });
 
